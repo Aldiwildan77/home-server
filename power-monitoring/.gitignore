@@ -1,0 +1,8 @@
+.env
+ansible/.secrets/
+tv-app/.gradle/
+tv-app/.kotlin/
+tv-app/local.properties
+tv-app/**/build/
+__pycache__/
+ansible/group_vars/mac.yml

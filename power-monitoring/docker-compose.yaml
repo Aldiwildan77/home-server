@@ -1,0 +1,32 @@
+name: power-monitoring
+
+services:
+  power-prometheus:
+    image: prom/prometheus:v3.15.1
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--web.config.file=/etc/prometheus/web.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=1y"
+      - "--web.enable-otlp-receiver"
+    ports:
+      - "${INGEST_BIND:-127.0.0.1}:${INGEST_PORT:-9443}:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/web.yml:/etc/prometheus/web.yml:ro
+      - ./ansible/.secrets/pki/server:/etc/prometheus/pki:ro
+      - power-prometheus-data:/prometheus
+
+  power-dashboard:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    ports:
+      - "${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-3001}:8080"
+    volumes:
+      - ./dashboard/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./dashboard/index.html:/usr/share/nginx/html/index.html:ro
+      - ./ansible/.secrets/pki/dashboard:/etc/nginx/pki:ro
+
+volumes:
+  power-prometheus-data:
