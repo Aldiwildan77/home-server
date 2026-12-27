@@ -1,0 +1,52 @@
+---
+- name: Create folders
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ home }}/.config/power-monitoring"
+    - "{{ home }}/Library/LaunchAgents"
+
+- name: Install the agent
+  copy:
+    src: "{{ project }}/mac-agent/power_push.py"
+    dest: "{{ home }}/.config/power-monitoring/power_push.py"
+    mode: "0755"
+
+- name: Install this Mac's certificate
+  copy:
+    src: "{{ pki }}/{{ item.from }}"
+    dest: "{{ home }}/.config/power-monitoring/{{ item.to }}"
+    mode: "0600"
+  loop:
+    - { from: ca.crt, to: ca.crt }
+    - { from: "clients/{{ mac_device }}.crt", to: client.crt }
+    - { from: "clients/{{ mac_device }}.key", to: client.key }
+
+- name: Write agent settings
+  template:
+    src: agent.env.j2
+    dest: "{{ home }}/.config/power-monitoring/agent.env"
+    mode: "0600"
+
+- name: Write the launchd job
+  template:
+    src: launchd.plist.j2
+    dest: "{{ home }}/Library/LaunchAgents/dev.homeserver.power-monitoring.plist"
+    mode: "0644"
+  register: job
+
+- name: Check whether the job is loaded
+  command: launchctl print gui/{{ ansible_facts['user_uid'] }}/dev.homeserver.power-monitoring
+  register: loaded
+  changed_when: false
+  failed_when: false
+
+- name: Unload the old job
+  command: launchctl bootout gui/{{ ansible_facts['user_uid'] }}/dev.homeserver.power-monitoring
+  when: job.changed and loaded.rc == 0
+
+- name: Load the job
+  command: launchctl bootstrap gui/{{ ansible_facts['user_uid'] }} {{ home }}/Library/LaunchAgents/dev.homeserver.power-monitoring.plist
+  when: job.changed or loaded.rc != 0

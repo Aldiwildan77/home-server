@@ -1,0 +1,17 @@
+---
+- hosts: mac
+  become: false
+  vars:
+    project: "{{ playbook_dir | dirname }}"
+    pki: "{{ playbook_dir }}/.secrets/pki"
+    home: "{{ ansible_facts['env']['HOME'] }}"
+    path: "/opt/homebrew/bin:/usr/local/bin:{{ android_sdk }}/platform-tools:/usr/bin:/bin:/usr/sbin:/sbin"
+  tasks:
+    - import_tasks: tasks/certs.yml
+      tags: [metrics, mac, tv]
+    - import_tasks: tasks/metrics.yml
+      tags: metrics
+    - import_tasks: tasks/mac_agent.yml
+      tags: mac
+    - import_tasks: tasks/tv_app.yml
+      tags: tv

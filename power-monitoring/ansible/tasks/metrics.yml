@@ -1,0 +1,41 @@
+---
+- name: Write compose settings
+  template:
+    src: compose.env.j2
+    dest: "{{ project }}/.env"
+    mode: "0600"
+
+- name: Start Prometheus and the dashboard
+  command: docker compose up -d --wait --remove-orphans
+  args:
+    chdir: "{{ project }}"
+  environment: { PATH: "{{ path }}" }
+  register: compose
+  changed_when: "'Started' in compose.stderr or 'Created' in compose.stderr"
+
+- name: Load new certificates
+  command: docker compose restart
+  args:
+    chdir: "{{ project }}"
+  environment: { PATH: "{{ path }}" }
+  when: certs.changed
+
+- name: Read the Tailscale addresses in use
+  command: tailscale serve status --json
+  environment: { PATH: "{{ path }}" }
+  register: tailscale_addresses
+  changed_when: false
+  when: dashboard_tailscale_path | length > 0
+
+- name: Show the dashboard on the tailnet
+  vars:
+    sites: "{{ (tailscale_addresses.stdout | from_json).Web | default({}) | dict2items }}"
+    paths_in_use: "{{ sites | selectattr('key', 'search', ':' + item.port + '$') | map(attribute='value.Handlers') | map('list') | flatten }}"
+  command: tailscale serve --bg --{{ item.scheme }}={{ item.port }} --set-path={{ dashboard_tailscale_path }} {{ dashboard_port }}
+  environment: { PATH: "{{ path }}" }
+  loop:
+    - { scheme: http, port: "80" }
+    - { scheme: https, port: "443" }
+  when:
+    - dashboard_tailscale_path | length > 0
+    - dashboard_tailscale_path not in paths_in_use

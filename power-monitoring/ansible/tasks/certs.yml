@@ -1,0 +1,12 @@
+---
+- name: Make the CA, server and device certificates
+  command:
+    argv:
+      - "{{ playbook_dir }}/files/make-certs.sh"
+      - "{{ pki }}"
+      - "DNS:power-prometheus,IP:127.0.0.1{{ ',IP:' + server_ip if server_ip else '' }}"
+      - dashboard
+      - "{{ mac_device }}"
+      - "{{ tv_device }}"
+  register: certs
+  changed_when: "'changed' in certs.stdout"

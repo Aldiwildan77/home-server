@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fcfcfc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1f21" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Listrik">
+<title>Listrik rumah</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fcfcfc'/%3E%3Cpath d='M5 4h6v24H5zM13 4h6v24h-6zM21 4h6v24h-6z' fill='%23dfe5e9'/%3E%3Cpath d='M5 17h6v6H5zM13 13h6v12h-6zM21 19h6v9h-6z' fill='%23d9431e'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#fcfcfc, #1d1f21);
+  --ink: light-dark(#24272a, #eceded);
+  --ink-soft: light-dark(#5d656b, #a7afb5);
+  --rule: light-dark(#d5dade, #3b4045);
+  --off: light-dark(#e3e8ec, #33393e);
+  --vermilion: light-dark(#d9431e, #f0653f);
+  --indigo: light-dark(#1f4f7d, #7fb2dc);
+  --green: light-dark(#2f7d4f, #6fc08e);
+  --gold: light-dark(#b07a00, #e5b13a);
+  --wisteria: light-dark(#7a5a9e, #b69ad6);
+  --azuki: light-dark(#8f4a46, #d68f8a);
+}
+* { box-sizing: border-box; margin: 0; }
+::selection { background: var(--ink); color: var(--ground); }
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font: 1rem/1.6 "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+h1, h2, h3 { font-size: 1rem; font-weight: 600; line-height: 1.5; }
+main { padding: calc(28px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) calc(56px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+.soft { color: var(--ink-soft); font-size: .875rem; }
+.yen { font-size: .75em; margin-left: .15em; }
+
+.cost { font-size: 6rem; font-weight: 300; line-height: 1; letter-spacing: -.04em; margin: 40px 0 20px -.04em; }
+.cost .yen { font-size: 1.5rem; font-weight: 400; letter-spacing: 0; margin-left: .4em; }
+.outlook { text-wrap: balance; }
+
+ul { list-style: none; padding: 0; }
+#month ul { margin-top: 56px; display: grid; gap: 36px; }
+#month li { display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 12px; }
+#month li > :last-child { grid-column: 1 / -1; }
+#month header { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+#month header p { white-space: nowrap; }
+.watt { font-size: 1.75rem; font-weight: 300; line-height: 1.2; white-space: nowrap; }
+.watt span { font-size: 1rem; font-weight: 400; }
+.ruler { display: block; width: 100%; height: 24px; margin-top: 8px; overflow: visible; }
+.ruler path { stroke: var(--ink-soft); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ruler rect { fill: var(--device); }
+.scale { display: flex; justify-content: space-between; color: var(--ink-soft); font-size: .75rem; margin-top: 2px; }
+
+.days { margin-top: 80px; }
+#devices { display: flex; gap: 24px; overflow-x: auto; scrollbar-width: none; margin: 14px 0 16px; }
+#devices button { flex: none; min-height: 44px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-soft); font: inherit; cursor: pointer; transition: border-color .16s ease-out; -webkit-tap-highlight-color: transparent; }
+#devices [aria-pressed="true"] { color: var(--ink); font-weight: 600; border-color: var(--device); }
+#devices button:focus-visible { outline-offset: -2px; }
+@media (hover: hover) { #devices button:hover { color: var(--ink); } }
+.key { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 14px 0 22px; }
+.key span { display: flex; align-items: center; gap: 8px; }
+.key i { width: 10px; height: 18px; }
+.on { background: var(--device); }
+.off { background: var(--off); }
+.key .gradient { width: 36px; background: linear-gradient(90deg in oklab, var(--off), var(--device)); }
+.unrecorded { box-shadow: inset 0 0 0 1px var(--rule); }
+.week { --strip: 252px; display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 10px; }
+.hours { position: relative; height: var(--strip); color: var(--ink-soft); font-size: .75rem; line-height: 1; text-align: right; }
+.hours span { position: absolute; right: 0; transform: translateY(-50%); }
+.hours span:first-child { transform: none; }
+.hours span:last-child { transform: translateY(-100%); }
+#days { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 36px) / 7); gap: 6px; align-items: start; overflow-x: auto; overscroll-behavior-x: contain; direction: rtl; scrollbar-width: none; min-height: calc(var(--strip) + 86px); }
+#days button { direction: ltr; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 0 0 8px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: .75rem; line-height: 1.5; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#days button:focus-visible { outline-offset: -2px; }
+#days button:disabled { cursor: default; }
+#days svg { display: block; width: 100%; height: var(--strip); margin-bottom: 10px; }
+#days path { stroke: var(--ground); stroke-width: 2; vector-effect: non-scaling-stroke; }
+#days b { font-size: 1rem; font-weight: 400; color: var(--ink); line-height: 1.4; padding: 0 4px; border-bottom: 2px solid transparent; transition: border-color .16s ease-out; }
+#days button:disabled b { color: var(--ink-soft); }
+#days [aria-pressed="true"] { color: var(--ink); }
+#days [aria-pressed="true"] b { font-weight: 600; border-color: var(--ink); }
+#days em { font-style: normal; margin-top: 4px; min-height: 1.5em; }
+@media (hover: hover) { #days button:enabled:hover b { border-color: var(--ink-soft); } }
+
+#day { margin-top: 28px; }
+#day h3, #day li { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; }
+#day h3 { padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+#day ul { display: grid; gap: 12px; padding: 16px 0 28px; }
+#day li { padding-left: 22px; position: relative; }
+#day li::before { content: ""; position: absolute; left: 0; top: .3em; width: 10px; height: 1em; background: var(--device); }
+.load { display: block; width: 100%; height: 64px; margin-top: 10px; border-bottom: 1px solid var(--ink-soft); }
+.load rect { fill: var(--device); }
+.axis { position: relative; height: 1.25rem; margin-top: 6px; color: var(--ink-soft); font-size: .75rem; }
+.axis span { position: absolute; transform: translateX(-50%); }
+.axis span:first-child { transform: none; }
+.axis span:last-child { transform: translateX(-100%); }
+
+.settings { margin-top: 48px; }
+.settings summary { display: flex; align-items: center; gap: 14px; min-height: 48px; font-weight: 600; cursor: pointer; list-style: none; }
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary::after { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform .18s ease-out; }
+.settings[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.settings p { max-width: 60ch; margin-bottom: 18px; }
+.settings form { display: grid; gap: 24px; }
+.settings fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-width: 0; padding: 0; border: 0; }
+.settings legend { padding: 0; margin-bottom: 6px; }
+.settings label { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; font-size: .875rem; }
+.settings input { width: 100%; height: 46px; padding: 0 12px; font: inherit; font-size: 1rem; color: var(--ink); caret-color: var(--vermilion); background: transparent; border: 1px solid light-dark(#80898f, #7c858b); border-radius: 0; }
+.settings input:invalid { border: 2px solid var(--vermilion); }
+.problem { background: var(--ink); color: var(--ground); font-size: .9375rem; padding: calc(12px + env(safe-area-inset-top)) 24px 12px; }
+[hidden] { display: none; }
+@media (max-width: 359px) { .cost { font-size: 5rem; } .key { gap: 2px 14px; } }
+@media (min-width: 860px) {
+  main { display: grid; grid-template-columns: 4fr 6fr; gap: 104px; max-width: 1120px; margin: 0 auto; padding: 72px 48px; align-items: start; }
+  .days { margin-top: 0; }
+  .week { --strip: 320px; }
+  #days { grid-auto-columns: calc((100% - 72px) / 7); gap: 12px; }
+}
+</style>
+</head>
+<body>
+<p class="problem" id="problem" role="alert" hidden></p>
+<main>
+  <section id="month"><h1>Listrik bulan ini</h1><p class="cost">–</p><p class="outlook">Mengambil data…</p></section>
+  <div class="days">
+    <section id="history" hidden>
+      <h2>Hari demi hari</h2>
+      <div id="devices" role="group" aria-label="Pilih alat"></div>
+      <p id="about"></p>
+      <div class="key soft" id="key"></div>
+      <div class="week"><div class="hours" id="hours" aria-hidden="true"></div><div id="days"></div></div>
+      <p class="soft">Angka terbawah: biaya alat ini pada hari itu, dalam 円.</p>
+      <section id="day" aria-live="polite"></section>
+    </section>
+    <details class="settings">
+      <summary>Tarif dan watt</summary>
+      <p class="soft">Alat tanpa pengukur daya dihitung dari jam menyala dikali watt di sini.</p>
+      <form id="settings"></form>
+    </details>
+  </div>
+</main>
+<script>
+const NAMES = { "living-room": "TV", "mac-mini": "Mac mini" };
+const FIXED_COLORS = { "living-room": "vermilion", "mac-mini": "indigo" };
+const SPARE_COLORS = ["green", "gold", "wisteria", "azuki"];
+const ON_OFF_METRICS = `{__name__=~".+_on"}`;
+const ENERGY_METRICS = `{__name__=~".+_energy_wh_total"}`;
+const LIVE_ENERGY_METRICS = `{__name__=~".+_energy_wh_total", job!="history"}`;
+const ESTIMATED_ENERGY_METRICS = `{__name__=~".+_energy_wh_total", job="history"}`;
+const DEFAULTS = { tvWatt: 77, tvStandby: 1.4, tariff: 26 };
+const PAGE_PATH = location.pathname.replace(/\/?$/, "/");
+const SLOT = 600;
+const HOUR = 3600;
+const DAY = 86400;
+const DAYS_SHOWN = 7;
+const RULER_SCALES = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+const REFRESH_MS = 60_000;
+const RETRY_MS = 15_000;
+const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("settings") ?? "{}") };
+let chosenDevice = null;
+let chosenDay = null;
+let recorded = null;
+let nextRefresh = null;
+
+const $ = id => document.getElementById(id);
+const seconds = date => Math.floor(date / 1000);
+const sum = values => values.reduce((total, value) => total + value, 0);
+const number = (value, digits) => value.toLocaleString("id-ID", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const watts = value => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
+const yen = value => number(value, value < 10 ? 1 : 0);
+const dayYen = value => number(value, 1);
+const money = text => `${text}<span class="yen">円</span>`;
+const energy = wh => wh < 10 ? `${number(wh, 1)} Wh` : `${number(wh / 1000, 2)} kWh`;
+const cost = wh => wh / 1000 * settings.tariff;
+const date = (time, options) => new Date(time * 1000).toLocaleDateString("id-ID", options);
+const longDate = time => date(time, { weekday: "long", day: "numeric", month: "long" });
+const clock = time => new Date(time * 1000).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+const midnight = (now, offset = 0) => seconds(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset));
+const within = (map, start, end) => [...map ?? []].filter(([time]) => time >= start && time < end);
+const amounts = entries => entries.map(([, amount]) => amount);
+const plain = text => text.replace(/[&<>"']/g, character => `&#${character.charCodeAt()};`);
+const hourMarks = side => [0, 6, 12, 18, 24].map(hour => `<span style="${side}: ${hour / 24 * 100}%">${hour}</span>`).join("");
+
+function duration(minutes) {
+  const whole = Math.round(minutes), hours = Math.floor(whole / 60);
+  return [hours && `${hours} jam`, (whole % 60 || !hours) && `${whole % 60} menit`].filter(Boolean).join(" ");
+}
+
+async function byDevice(path, params, read) {
+  const response = await fetch(`${PAGE_PATH}api/${path}?${new URLSearchParams(params)}`);
+  if (!response.ok) throw new Error(`Prometheus menjawab ${response.status}`);
+  const { data } = await response.json();
+  return new Map(data.result.map(series => [series.metric.device, read(series)]));
+}
+
+function endingEvery(step, measure, metrics, start, end) {
+  const query = `sum by (device) (${measure}(${metrics}[${step}s]))`;
+  return byDevice("query_range", { query, start: start + step, end, step },
+    ({ values }) => new Map(values.map(([time, value]) => [Number(time) - step, Number(value)])));
+}
+
+async function readOnOffDevices({ start, end }) {
+  const [on, known, latest] = await Promise.all([
+    endingEvery(SLOT, "sum_over_time", ON_OFF_METRICS, start, end),
+    endingEvery(SLOT, "count_over_time", ON_OFF_METRICS, start, end),
+    byDevice("query", { query: `${ON_OFF_METRICS}[1h]` }, ({ values }) => values.at(-1)),
+  ]);
+  return [...known].map(([id, knownMinutes]) => {
+    const [time, state] = latest.get(id) ?? [];
+    return { id, measured: false, records: knownMinutes, onMinutes: on.get(id), seenAt: time, isOn: Number(state) > 0 };
+  });
+}
+
+async function readMeasuredDevices({ now, today, start, end }) {
+  const [hourWh, estimated, slotWh, watt] = await Promise.all([
+    endingEvery(HOUR, "increase", ENERGY_METRICS, start, end),
+    endingEvery(HOUR, "increase", ESTIMATED_ENERGY_METRICS, start, end),
+    endingEvery(SLOT, "increase", LIVE_ENERGY_METRICS, today, end),
+    byDevice("query", { query: `sum by (device) (rate(${LIVE_ENERGY_METRICS}[10m])) * 3600` }, ({ value }) => Number(value[1])),
+  ]);
+  return [...hourWh].map(([id, records]) => {
+    const complete = within(slotWh.get(id), today, now - SLOT + 1).slice(1);
+    return { id, measured: true, records, estimated: estimated.get(id), watt: watt.get(id), wattsToday: amounts(complete).map(wh => wh * HOUR / SLOT) };
+  });
+}
+
+function withNamesAndColors(devices) {
+  const spare = [...SPARE_COLORS];
+  return devices.sort((a, b) => a.id.localeCompare(b.id)).map(device => {
+    const words = device.id.replaceAll(/[-_]/g, " ");
+    return { ...device, name: plain(NAMES[device.id] ?? words[0].toUpperCase() + words.slice(1)),
+      color: FIXED_COLORS[device.id] ?? spare.shift() ?? "ink-soft" };
+  });
+}
+
+async function readRecorded() {
+  const clockNow = new Date();
+  const monthStart = seconds(new Date(clockNow.getFullYear(), clockNow.getMonth(), 1));
+  const span = { now: seconds(clockNow), today: midnight(clockNow), monthStart,
+    start: Math.min(monthStart, midnight(clockNow, 1 - DAYS_SHOWN)), end: midnight(clockNow, 1) };
+  const devices = await Promise.all([readOnOffDevices(span), readMeasuredDevices(span)]);
+  return { ...span, devices: withNamesAndColors(devices.flat()) };
+}
+
+const wattWhenOn = id => settings[`${id}.on`] ?? settings.tvWatt;
+const wattInStandby = id => settings[`${id}.standby`] ?? settings.tvStandby;
+
+function wattNow(device) {
+  if (device.measured) return device.watt;
+  return device.seenAt && (device.isOn ? wattWhenOn(device.id) : wattInStandby(device.id));
+}
+
+function usage(device, start, end) {
+  const records = within(device.records, start, end);
+  const total = sum(amounts(records));
+  if (device.measured) return { known: records.length > 0, wh: total, hasEstimate: within(device.estimated, start, end).length > 0 };
+  const minutes = sum(amounts(within(device.onMinutes, start, end)));
+  return { known: total > 0, minutes, wh: (minutes * wattWhenOn(device.id) + (total - minutes) * wattInStandby(device.id)) / 60 };
+}
+
+function monthOutlook(devices) {
+  const nextMonth = new Date(recorded.monthStart * 1000);
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
+  const remaining = seconds(nextMonth) - recorded.now;
+  const firstRecord = device => Math.min(...within(device.records, recorded.monthStart, recorded.end).map(([time]) => time));
+  const recordedFor = device => recorded.now - firstRecord(device);
+  const lastDay = date(seconds(nextMonth) - DAY, { day: "numeric", month: "long" });
+  const expectedWh = sum(devices.map(device => device.month.wh * (1 + remaining / recordedFor(device))));
+  const since = Math.min(...devices.map(firstRecord));
+  return {
+    outlook: devices.some(device => recordedFor(device) < DAY) ? "Perkiraan akhir bulan muncul setelah semua alat tercatat sehari"
+      : `Perkiraan sampai ${lastDay}: ${money(yen(cost(expectedWh)))}`,
+    since: since - recorded.monthStart < DAY ? "" : `Dicatat sejak ${date(since, { day: "numeric", month: "long" })}`,
+  };
+}
+
+function ruler(device) {
+  const watt = wattNow(device);
+  const known = watt !== undefined;
+  const range = device.wattsToday?.length ? [Math.min(...device.wattsToday), Math.max(...device.wattsToday)] : [];
+  const highest = Math.max(watt ?? 0, ...range, device.measured ? 0 : wattWhenOn(device.id));
+  const scale = RULER_SCALES.find(top => top >= highest) ?? highest;
+  const x = value => value / scale * 100;
+  const ticks = Array.from({ length: 51 }, (_, i) => `M${i * 2} 13v${i % 5 ? 5 : 11}`).join("");
+  return `<svg class="ruler" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+      <path d="${ticks}"/>
+      ${range.length ? `<rect x="${x(range[0])}" y="0" width="${Math.max(x(range[1] - range[0]), .5)}" height="2"/>` : ""}
+      ${known ? `<rect y="5" width="${x(watt)}" height="8"/>` : ""}
+    </svg>
+    <div class="scale" aria-hidden="true"><span>0</span><span>${number(scale / 2, 0)}</span><span>${number(scale, 0)}</span></div>`;
+}
+
+function deviceRow(device) {
+  const watt = wattNow(device);
+  return `<li style="--device: var(--${device.color})">
+      <header><h2>${device.name}</h2><p class="soft">${money(yen(cost(device.month.wh)))} bulan ini</p></header>
+      <p class="watt">${watt === undefined ? "–" : watts(watt)} <span>W</span></p>
+      <div>${ruler(device)}</div>
+    </li>`;
+}
+
+function showMonth(devices) {
+  const title = `Listrik ${date(recorded.now, { month: "long" })}`;
+  if (!devices.length) {
+    $("month").innerHTML = `<h1>${title}</h1><p class="cost">${money(0)}</p><p class="outlook">Belum ada data. Angka muncul beberapa menit setelah alat pertama mengirim.</p>`;
+    return;
+  }
+  const { outlook, since } = monthOutlook(devices);
+  $("month").innerHTML = `
+    <h1>${title}</h1>
+    <p class="cost">${money(yen(cost(sum(devices.map(device => device.month.wh)))))}</p>
+    <p class="outlook">${outlook}</p>
+    <p class="soft">${since}</p>
+    <ul>${devices.map(deviceRow).join("")}</ul>`;
+}
+
+function about(device) {
+  const { minutes, wh, hasEstimate } = device.month;
+  if (device.measured) {
+    const [low, high] = [Math.min(...device.wattsToday), Math.max(...device.wattsToday)].map(watt => number(watt, 0));
+    const today = device.wattsToday.length ? `Hari ini ${low === high ? `sekitar ${low}` : `antara ${low} dan ${high}`} W. ` : "";
+    return `${today}Bulan ini ${energy(wh)}, ${hasEstimate ? "sebagian estimasi" : "terukur"}.`;
+  }
+  const state = device.seenAt ? `${device.isOn ? "Menyala" : "Mati"} pada pukul ${clock(device.seenAt)}.` : "Tidak ada kabar sejam ini.";
+  return `${state} Bulan ini menyala ${duration(minutes)}, ${energy(wh)}, estimasi.`;
+}
+
+function onOffStrip(device, start) {
+  const y = time => (time - start) / SLOT;
+  const known = within(device.records, start, start + DAY).map(([time]) => `<rect y="${y(time)}" width="10" height="1.05" fill="var(--off)"/>`);
+  const on = within(device.onMinutes, start, start + DAY).filter(([, minutes]) => minutes > 0).map(([time, minutes]) => {
+    const height = Math.min(1.05, Math.max(.35, minutes / 10 * 1.05));
+    const continuesIntoNextSlot = device.onMinutes.get(time + SLOT) > 0;
+    return `<rect y="${y(time) + (continuesIntoNextSlot ? 1.05 - height : 0)}" width="10" height="${height}" fill="var(--device)"/>`;
+  });
+  return [...known, ...on].join("");
+}
+
+function energyStrip(device, start, highest) {
+  return within(device.records, start, start + DAY).map(([time, wh]) =>
+    `<rect y="${(time - start) / SLOT}" width="10" height="6.05" fill="color-mix(in oklab, var(--device) ${Math.round(wh / highest * 100)}%, var(--off))"/>`).join("");
+}
+
+function dayColumn(day, device, selected, highest) {
+  const own = usage(device, day.start, day.end);
+  const marks = device.measured ? energyStrip(device, day.start, highest) : onOffStrip(device, day.start);
+  const label = own.known ? `${own.minutes === undefined ? "" : `menyala ${duration(own.minutes)}, `}${dayYen(cost(own.wh))} yen` : "belum tercatat";
+  return `<button type="button" data-start="${day.start}" aria-pressed="${day === selected}" aria-label="${longDate(day.start)}, ${label}" ${day.known ? "" : "disabled"}>
+    <svg class="${marks ? "" : "unrecorded"}" viewBox="0 0 10 144" preserveAspectRatio="none" aria-hidden="true" shape-rendering="crispEdges">${marks}<path d="M0 36h10M0 72h10M0 108h10"/></svg>
+    <span>${date(day.start, { weekday: "short" })}</span><b>${date(day.start, { day: "numeric" })}</b><em>${own.known ? yen(cost(own.wh)) : ""}</em></button>`;
+}
+
+function hourlyBars(device, { start, end }) {
+  const hours = within(device.records, start, end);
+  const highest = Math.max(...amounts(hours));
+  const bars = hours.map(([time, wh]) => {
+    const height = wh / highest * 62;
+    return `<rect x="${(time - start) / HOUR * 10 + 1.5}" y="${64 - height}" width="7" height="${height}"/>`;
+  });
+  return `<p class="soft">${device.name} per jam, tertinggi ${number(highest, 1)} Wh</p>
+    <svg class="load" viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true">${bars.join("")}</svg>
+    <div class="axis" aria-hidden="true">${hourMarks("left")}</div>`;
+}
+
+function showDay(day, devices, device) {
+  const uses = devices.map(({ name, color }, i) => ({ name, color, ...usage(devices[i], day.start, day.end) })).filter(use => use.known).sort((a, b) => b.wh - a.wh);
+  $("day").innerHTML = `
+    <h3><span>${longDate(day.start)}</span><span>${money(dayYen(cost(sum(uses.map(use => use.wh)))))}</span></h3>
+    <ul>${uses.map(use => `<li style="--device: var(--${use.color})"><span>${use.name}</span><span>${money(dayYen(cost(use.wh)))}</span>
+      <span class="soft">${use.minutes === undefined ? "" : `${duration(use.minutes)}, `}${energy(use.wh)}${use.hasEstimate ? ", estimasi" : ""}</span></li>`).join("")}</ul>
+    ${device.measured && usage(device, day.start, day.end).known ? hourlyBars(device, day) : ""}`;
+}
+
+function redraw(container, html, key) {
+  const focused = container.contains(document.activeElement) && document.activeElement.dataset[key];
+  const { scrollLeft } = container;
+  container.innerHTML = html;
+  container.scrollLeft = scrollLeft;
+  if (focused) container.querySelector(`[data-${key}="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+}
+
+function showDays(devices) {
+  $("history").hidden = !devices.length;
+  if (!devices.length) return;
+  const device = devices.find(({ id }) => id === chosenDevice) ?? devices[0];
+  const now = new Date(recorded.now * 1000);
+  const count = Math.round((recorded.end - recorded.start) / DAY);
+  const days = Array.from({ length: count }, (_, i) => {
+    const [start, end] = [midnight(now, i + 1 - count), midnight(now, i + 2 - count)];
+    return { start, end, known: devices.some(each => usage(each, start, end).known) };
+  });
+  const shown = days.slice(Math.min(days.findIndex(day => day.known), count - DAYS_SHOWN));
+  const selected = days.find(day => day.known && day.start === chosenDay) ?? days.findLast(day => day.known);
+  const highest = Math.max(...amounts(within(device.records, shown[0].start, recorded.end)));
+  $("history").style.setProperty("--device", `var(--${device.color})`);
+  $("devices").hidden = devices.length < 2;
+  redraw($("devices"), devices.map(({ id, name }) => `<button type="button" data-device="${plain(id)}" aria-pressed="${id === device.id}">${name}</button>`).join(""), "device");
+  $("about").textContent = about(device);
+  $("key").innerHTML = (device.measured ? `<span><i class="gradient"></i>sedikit ke banyak</span>`
+    : `<span><i class="on"></i>menyala</span><span><i class="off"></i>mati</span>`) + `<span><i class="unrecorded"></i>belum tercatat</span>`;
+  redraw($("days"), shown.toReversed().map(day => dayColumn(day, device, selected, highest)).join(""), "start");
+  showDay(selected, devices, device);
+}
+
+function showSettings(devices) {
+  const estimated = devices.filter(device => !device.measured).sort((a, b) => a.id.localeCompare(b.id));
+  const ids = estimated.map(({ id }) => id).join();
+  if ($("settings").dataset.ids === ids) return;
+  $("settings").dataset.ids = ids;
+  const field = (name, label, value) => `<label>${label}<input name="${plain(name)}" value="${value}" type="number" inputmode="decimal" min="0" step="any" required></label>`;
+  $("settings").innerHTML = `<fieldset><legend>Listrik</legend>${field("tariff", "Tarif, 円/kWh", settings.tariff)}</fieldset>`
+    + estimated.map(({ id, name }) => `<fieldset><legend>${name}</legend>${field(`${id}.on`, "Menyala, W", wattWhenOn(id))}${field(`${id}.standby`, "Standby, W", wattInStandby(id))}</fieldset>`).join("");
+}
+
+function show() {
+  if (!recorded) return;
+  const devices = recorded.devices.map(device => ({ ...device, month: usage(device, recorded.monthStart, recorded.end) }))
+    .filter(device => device.month.known).sort((a, b) => b.month.wh - a.month.wh);
+  showMonth(devices);
+  showDays(devices);
+  showSettings(devices);
+}
+
+async function refresh() {
+  clearTimeout(nextRefresh);
+  try {
+    recorded = await readRecorded();
+    $("problem").hidden = true;
+    show();
+    nextRefresh = setTimeout(refresh, REFRESH_MS);
+  } catch (error) {
+    $("problem").textContent = `Data tidak bisa diambil (${error.message}). Dicoba lagi otomatis.`;
+    $("problem").hidden = false;
+    if (!recorded) document.querySelector(".outlook").textContent = "Belum bisa menampilkan biaya";
+    nextRefresh = setTimeout(refresh, RETRY_MS);
+  }
+}
+
+$("settings").oninput = ({ target }) => {
+  if (!target.validity.valid) return;
+  settings[target.name] = Number(target.value);
+  localStorage.setItem("settings", JSON.stringify(settings));
+  show();
+};
+$("settings").onsubmit = event => event.preventDefault();
+$("history").onclick = ({ target }) => {
+  const { device, start } = target.closest("button")?.dataset ?? {};
+  if (device) chosenDevice = device;
+  if (start) chosenDay = Number(start);
+  if (device || start) show();
+};
+document.onvisibilitychange = () => document.visibilityState === "visible" && refresh();
+$("hours").innerHTML = hourMarks("top");
+showSettings([]);
+refresh();
+</script>
+</body>
+</html>

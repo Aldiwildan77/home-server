@@ -1,0 +1,47 @@
+---
+- name: Check TV settings
+  assert:
+    that: tv_adb | length > 0 and server_ip | length > 0
+    fail_msg: "Set tv_adb and server_ip, for example: -e tv_adb=192.168.1.50:5555 -e server_ip=192.168.1.10"
+
+- name: Build the app
+  command: ./gradlew -q testDebugUnitTest assembleRelease
+  args:
+    chdir: "{{ project }}/tv-app"
+  environment:
+    JAVA_HOME: "{{ java_home }}"
+    ANDROID_HOME: "{{ android_sdk }}"
+  changed_when: false
+
+- name: Connect to the TV
+  command: adb connect {{ tv_adb }}
+  environment: { PATH: "{{ path }}" }
+  register: connect
+  changed_when: false
+  failed_when: "'connected to' not in connect.stdout"
+
+- name: Install the app
+  command: adb -s {{ tv_adb }} install -r {{ project }}/tv-app/app/build/outputs/apk/release/app-release.apk
+  environment: { PATH: "{{ path }}" }
+
+- name: Allow the app to read the on/off history
+  command: adb -s {{ tv_adb }} shell appops set dev.homeserver.tvpower GET_USAGE_STATS allow
+  environment: { PATH: "{{ path }}" }
+
+- name: Let the app send in the background although nobody opens it
+  command: adb -s {{ tv_adb }} shell cmd deviceidle whitelist +dev.homeserver.tvpower
+  environment: { PATH: "{{ path }}" }
+
+- name: Send the server address and certificate without opening the app
+  vars:
+    der: "{{ lookup('ansible.builtin.file', pki + '/clients/' + tv_device + '.key') | regex_replace('-----[^-]+-----|\\s', '') }}"
+    cert: "{{ lookup('ansible.builtin.file', pki + '/clients/' + tv_device + '.crt') | regex_replace('-----[^-]+-----|\\s', '') }}"
+    ca: "{{ lookup('ansible.builtin.file', pki + '/ca.crt') | regex_replace('-----[^-]+-----|\\s', '') }}"
+  command: >-
+    adb -s {{ tv_adb }} shell am broadcast --include-stopped-packages -n dev.homeserver.tvpower/.ConfigReceiver
+    --es url https://{{ server_ip }}:{{ ingest_port }} --es device {{ tv_device }}
+    --es key {{ der }} --es cert {{ cert }} --es ca {{ ca }}
+  environment: { PATH: "{{ path }}" }
+  no_log: true
+  register: config
+  failed_when: "'result=0' not in config.stdout"
